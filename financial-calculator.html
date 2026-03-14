@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinCalc</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --black: #0a0a0a; --white: #ffffff;
+    --grey-400: #aaaaaa; --grey-500: #777777; --grey-700: #3a3a3a;
+    --surface: #111111; --surface-2: #181818; --surface-3: #222222;
+    --border: rgba(255,255,255,0.07); --border-row: rgba(255,255,255,0.06);
+    --ease: 0.2s cubic-bezier(0.4,0,0.2,1);
+  }
+  body {
+    background: var(--black); color: var(--white);
+    font-family: 'Inter', sans-serif; min-height: 100vh;
+    display: flex; justify-content: center;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { width: 100%; max-width: 390px; padding: 58px 28px 60px; }
+
+  /* LOGO */
+  .logo {
+    display: flex; align-items: center; gap: 7px;
+    margin-bottom: 40px;
+  }
+  .logo-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--white); flex-shrink: 0;
+  }
+  .logo-text {
+    font-size: 15px; font-weight: 700; letter-spacing: -0.3px;
+    color: var(--white);
+  }
+
+  /* TITLE */
+  .page-title {
+    font-size: 26px; font-weight: 800;
+    letter-spacing: -0.8px; line-height: 1.15;
+    color: var(--white);
+    margin-bottom: 36px;
+  }
+
+  /* LIST */
+  .calc-list { display: flex; flex-direction: column; }
+
+  .calc-row {
+    display: flex; align-items: center; gap: 16px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--border-row);
+    cursor: pointer;
+    transition: opacity var(--ease);
+    animation: fadeUp 0.3s cubic-bezier(0.4,0,0.2,1) both;
+  }
+  .calc-row:first-child { border-top: 1px solid var(--border-row); }
+  .calc-row:hover { opacity: 0.6; }
+  .calc-row:active { opacity: 0.4; }
+
+  .calc-row:nth-child(1){animation-delay:.04s}
+  .calc-row:nth-child(2){animation-delay:.08s}
+  .calc-row:nth-child(3){animation-delay:.12s}
+  .calc-row:nth-child(4){animation-delay:.16s}
+  .calc-row:nth-child(5){animation-delay:.20s}
+  .calc-row:nth-child(6){animation-delay:.24s}
+
+  .row-icon {
+    width: 20px; height: 20px;
+    color: var(--white); flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .row-icon svg { width: 20px; height: 20px; }
+
+  .row-name {
+    font-size: 15px; font-weight: 500;
+    color: var(--white); letter-spacing: -0.2px;
+    flex: 1;
+  }
+
+  .row-arrow {
+    color: var(--grey-700);
+    display: flex; align-items: center;
+  }
+  .row-arrow svg { width: 16px; height: 16px; }
+
+  /* OVERLAY */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 90; opacity: 0; pointer-events: none; transition: opacity 0.28s; }
+  .overlay.visible { opacity: 1; pointer-events: all; }
+
+  /* PANEL */
+  .calc-panel {
+    position: fixed; bottom: 0; left: 50%;
+    transform: translateX(-50%) translateY(100%);
+    width: 100%; max-width: 390px;
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.1); border-bottom: none;
+    border-radius: 22px 22px 0 0;
+    padding: 0 24px 52px;
+    transition: transform 0.38s cubic-bezier(0.32,0.72,0,1);
+    z-index: 100; max-height: 90vh; overflow-y: auto; scrollbar-width: none;
+  }
+  .calc-panel::-webkit-scrollbar { display: none; }
+  .calc-panel.open { transform: translateX(-50%) translateY(0); }
+
+  .panel-handle { width: 32px; height: 3px; background: var(--grey-700); border-radius: 100px; margin: 12px auto 20px; }
+
+  .panel-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 28px; gap: 12px; }
+  .panel-subtitle { font-size: 10px; font-weight: 600; letter-spacing: 1.6px; text-transform: uppercase; color: var(--grey-500); margin-bottom: 4px; }
+  .panel-title { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+
+  .close-btn {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--surface-3); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: var(--grey-400); flex-shrink: 0;
+    transition: all var(--ease); margin-top: 2px;
+  }
+  .close-btn:hover { color: var(--white); background: var(--grey-700); }
+  .close-btn svg { width: 14px; height: 14px; }
+
+  /* INPUTS */
+  .input-group { margin-bottom: 20px; }
+  .input-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .input-label-text { font-size: 12px; font-weight: 500; color: var(--grey-500); }
+  .input-label-value { font-size: 13px; font-weight: 700; color: var(--white); letter-spacing: -0.2px; }
+  .input-editable {
+    background: var(--surface-3); border: 1px solid var(--border);
+    border-radius: 8px; padding: 5px 10px;
+    font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 700;
+    color: var(--white); letter-spacing: -0.2px;
+    text-align: right; width: 112px; outline: none;
+    transition: border-color 0.2s;
+  }
+  .input-editable:focus { border-color: rgba(255,255,255,0.3); }
+  .input-editable::-webkit-inner-spin-button,
+  .input-editable::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .slider-wrap { padding: 6px 0; }
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%; height: 20px;
+    background: transparent;
+    outline: none; cursor: pointer;
+    display: block;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 2px; border-radius: 100px;
+    background: linear-gradient(to right, #fff var(--fill, 0%), #2a2a2a var(--fill, 0%));
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--white); cursor: pointer;
+    margin-top: -8px;
+  }
+  input[type="range"]::-moz-range-track {
+    height: 2px; border-radius: 100px; background: #2a2a2a;
+  }
+  input[type="range"]::-moz-range-progress {
+    height: 2px; border-radius: 100px; background: #fff;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--white); border: none; cursor: pointer;
+  }
+  .slider-track-fill { display: none; }
+
+  /* RESULT */
+  .result-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-top: 6px; }
+  .result-label { font-size: 10px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--grey-500); margin-bottom: 5px; }
+  .result-amount { font-size: 32px; font-weight: 900; letter-spacing: -1.5px; color: var(--white); line-height: 1; margin-bottom: 18px; }
+  .result-breakdown { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .breakdown-label { font-size: 10px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: var(--grey-500); margin-bottom: 2px; }
+  .breakdown-value { font-size: 14px; font-weight: 700; color: var(--white); letter-spacing: -0.2px; }
+  .breakdown-right { text-align: right; }
+  .divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+  /* BAR CHART */
+  .bar-wrap { margin: 4px 0 12px; }
+  .bar-track { width: 100%; height: 34px; border-radius: 10px; background: #2e2e2e; overflow: hidden; display: flex; }
+  .bar-invested { height: 100%; background: var(--white); border-radius: 10px 0 0 10px; transition: width 0.5s cubic-bezier(0.4,0,0.2,1); min-width: 8px; }
+  .bar-returns { height: 100%; background: #3a3a3a; border-radius: 0 10px 10px 0; flex: 1; min-width: 8px; }
+  .bar-legend { display: flex; justify-content: space-between; margin-top: 10px; }
+  .bar-legend-label { display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--grey-500); margin-bottom: 3px; }
+  .bar-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .bar-dot.inv { background: var(--white); }
+  .bar-dot.ret { background: #555; }
+  .bar-legend-val { font-size: 14px; font-weight: 700; color: var(--white); letter-spacing: -0.3px; }
+  .bar-legend-item:last-child { text-align: right; }
+
+  @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- LOGO -->
+  <div class="logo">
+    <div class="logo-dot"></div>
+    <div class="logo-text">FinCalc</div>
+  </div>
+
+  <!-- TITLE -->
+  <div class="page-title">Financial Calculator</div>
+
+  <!-- LIST -->
+  <div class="calc-list">
+
+    <div class="calc-row" onclick="openCalc('sip')">
+      <div class="row-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+      </div>
+      <div class="row-name">SIP</div>
+      <div class="row-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></div>
+    </div>
+
+    <div class="calc-row" onclick="openCalc('lumpsum')">
+      <div class="row-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l2 4H7L9 3z"/><path d="M7 7c0 0-3 2.5-3 7a8 8 0 0 0 16 0c0-4.5-3-7-3-7"/><text x="12" y="17" text-anchor="middle" font-size="7" font-family="Inter,sans-serif" fill="white" stroke="none">₹</text></svg>
+      </div>
+      <div class="row-name">Lumpsum</div>
+      <div class="row-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></div>
+    </div>
+
+    <div class="calc-row" onclick="openCalc('emi')">
+      <div class="row-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg>
+      </div>
+      <div class="row-name">EMI</div>
+      <div class="row-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></div>
+    </div>
+
+    <div class="calc-row" onclick="openCalc('fd')">
+      <div class="row-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M12 9v-2M12 17v-2M9 12H7M17 12h-2M10.17 10.17l-1.41-1.41M15.24 15.24l-1.41-1.41M10.17 13.83l-1.41 1.41M15.24 8.76l-1.41 1.41"/><path d="M19 12h1M4 12h1"/></svg>
+      </div>
+      <div class="row-name">Fixed Deposit</div>
+      <div class="row-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></div>
+    </div>
+
+    <div class="calc-row" onclick="openCalc('retirement')">
+      <div class="row-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 C4 17 6 10 12 10 C18 10 20 17 20 17"/><path d="M6 17 L5 21"/><path d="M18 17 L19 21"/><path d="M6 17 L18 17"/><path d="M9 10 L8 7 C8 7 10 5 12 5 C14 5 15 6 15 8 L14 10"/><path d="M3 13 C3 13 5 11 8 12"/><path d="M21 13 C21 13 19 11 16 12"/></svg>
+      </div>
+      <div class="row-name">Retirement</div>
+      <div class="row-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></div>
+    </div>
+
+    <div class="calc-row" onclick="openCalc('cagr')">
+      <div class="row-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      </div>
+      <div class="row-name">CAGR</div>
+      <div class="row-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></div>
+    </div>
+
+  </div>
+</div>
+
+<div class="overlay" id="overlay" onclick="closeCalc()"></div>
+
+<div class="calc-panel" id="calcPanel">
+  <div class="panel-handle"></div>
+  <div class="panel-header">
+    <div>
+      <div class="panel-subtitle" id="panelSubtitle"></div>
+      <div class="panel-title" id="panelTitle"></div>
+    </div>
+    <div class="close-btn" onclick="closeCalc()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </div>
+  </div>
+  <div id="panelBody"></div>
+</div>
+
+<script>
+function fmtINR(n) {
+  n = Math.round(n);
+  if (n >= 1e7) return '\u20B9' + (n/1e7).toFixed(2) + ' Cr';
+  if (n >= 1e5) return '\u20B9' + (n/1e5).toFixed(2) + ' L';
+  return '\u20B9' + n.toLocaleString('en-IN');
+}
+
+function updateFill(el) {
+  var pct = ((el.value - el.min) / (el.max - el.min)) * 100;
+  el.style.setProperty('--fill', pct + '%');
+}
+
+var currencyIds = ['sipAmt','lsAmt','emiPrincipal','fdAmt','retMonthly','cagrInitial','cagrFinal'];
+var pctIds      = ['sipRate','lsRate','emiRate','fdRate','retReturn'];
+var ageIds      = ['retAge','retRetAge'];
+
+function isCurrency(id) { return currencyIds.indexOf(id) > -1; }
+function isPct(id)      { return pctIds.indexOf(id) > -1; }
+function isAge(id)      { return ageIds.indexOf(id) > -1; }
+
+function getStaticLabel(id, v) {
+  if (isPct(id))  return v + '%';
+  if (isAge(id))  return v + ' yrs';
+  return v + ' yrs';
+}
+
+function makeSlider(id, label, min, max, val, step) {
+  var curr = isCurrency(id);
+  var valueHTML = curr
+    ? '<input type="text" inputmode="numeric" class="input-editable" id="' + id + 'Inp" value="' + val + '" oninput="onInput(\'' + id + '\')" onblur="onInputBlur(\'' + id + '\')">'
+    : '<span class="input-label-value" id="' + id + 'Lbl">' + getStaticLabel(id, val) + '</span>';
+  return '<div class="input-group">'
+    + '<div class="input-label">'
+    + '<span class="input-label-text">' + label + '</span>'
+    + valueHTML
+    + '</div><div class="slider-wrap">'
+    + '<input type="range" id="' + id + '" min="' + min + '" max="' + max + '" value="' + val + '" step="' + step + '" oninput="onSlide(\'' + id + '\')">'
+    + '</div></div>';
+}
+
+function onSlide(id) {
+  var el = document.getElementById(id);
+  updateFill(el);
+  var v = parseFloat(el.value);
+  if (isCurrency(id)) {
+    var inp = document.getElementById(id + 'Inp');
+    if (inp) inp.value = toINComma(v);
+  } else {
+    var lbl = document.getElementById(id + 'Lbl');
+    if (lbl) lbl.textContent = getStaticLabel(id, v);
+  }
+  recalc();
+}
+
+function toINComma(n) {
+  var s = Math.round(n).toString();
+  if (s.length <= 3) return s;
+  var last3 = s.slice(-3);
+  var rest = s.slice(0, -3);
+  return rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last3;
+}
+
+function stripCommas(str) {
+  return parseFloat(str.toString().replace(/,/g, '')) || 0;
+}
+
+function onInput(id) {
+  var inp = document.getElementById(id + 'Inp');
+  var slider = document.getElementById(id);
+  if (!inp || !slider) return;
+  var cursor = inp.selectionStart;
+  var prevLen = inp.value.length;
+  var raw = stripCommas(inp.value);
+  var formatted = raw > 0 ? toINComma(raw) : '';
+  inp.value = formatted;
+  var diff = inp.value.length - prevLen;
+  var newCursor = Math.max(0, cursor + diff);
+  inp.setSelectionRange(newCursor, newCursor);
+  if (raw > parseFloat(slider.max)) slider.max = raw;
+  slider.value = raw;
+  updateFill(slider);
+  recalc();
+}
+
+function onInputBlur(id) {
+  var inp = document.getElementById(id + 'Inp');
+  var slider = document.getElementById(id);
+  if (!inp || !slider) return;
+  var raw = Math.max(stripCommas(inp.value), parseFloat(slider.min));
+  inp.value = toINComma(raw);
+  slider.value = raw;
+  updateFill(slider);
+  recalc();
+}
+
+function initSliders(ids) {
+  ids.forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) updateFill(el);
+    if (isCurrency(id)) {
+      var inp = document.getElementById(id + 'Inp');
+      if (inp) inp.value = toINComma(parseFloat(el.value));
+    }
+  });
+}
+
+
+var activeType = null;
+
+function openCalc(type) {
+  activeType = type;
+  var cfg = calcs[type];
+  document.getElementById('panelSubtitle').textContent = cfg.subtitle;
+  document.getElementById('panelTitle').textContent = cfg.title;
+  document.getElementById('panelBody').innerHTML = cfg.render();
+  initSliders(cfg.sliders);
+  cfg.calc();
+  document.getElementById('calcPanel').classList.add('open');
+  document.getElementById('overlay').classList.add('visible');
+}
+
+function closeCalc() {
+  document.getElementById('calcPanel').classList.remove('open');
+  document.getElementById('overlay').classList.remove('visible');
+}
+
+function recalc() { if (activeType) calcs[activeType].calc(); }
+
+function barChart(invested, returns, labelA, labelB) {
+  labelA = labelA || 'Invested';
+  labelB = labelB || 'Returns';
+  returns = Math.max(returns, 0);
+  var total = invested + returns;
+  var invPct = total > 0 ? (invested / total) * 100 : 50;
+  return '<div class="bar-wrap">'
+    + '<div class="bar-track">'
+    + '<div class="bar-invested" style="width:' + invPct + '%"></div>'
+    + '<div class="bar-returns"></div>'
+    + '</div>'
+    + '<div class="bar-legend">'
+    + '<div class="bar-legend-item"><div class="bar-legend-label"><span class="bar-dot inv"></span>' + labelA + '</div><div class="bar-legend-val">' + fmtINR(invested) + '</div></div>'
+    + '<div class="bar-legend-item"><div class="bar-legend-label"><span class="bar-dot ret"></span>' + labelB + '</div><div class="bar-legend-val">' + fmtINR(returns) + '</div></div>'
+    + '</div></div>';
+}
+
+function resultBox(mainLabel, mainValue, chartHTML, extraHTML) {
+  return '<div class="result-box">'
+    + '<div class="result-label">' + mainLabel + '</div>'
+    + '<div class="result-amount">' + mainValue + '</div>'
+    + chartHTML + (extraHTML || '')
+    + '</div>';
+}
+
+var calcs = {
+  sip: {
+    subtitle: 'Investing', title: 'SIP Calculator',
+    sliders: ['sipAmt','sipRate','sipYrs'],
+    render: function() {
+      return makeSlider('sipAmt','Monthly Investment',500,100000,5000,500)
+           + makeSlider('sipRate','Expected Return (p.a.)',1,30,12,0.5)
+           + makeSlider('sipYrs','Time Period',1,40,10,1)
+           + '<div id="sipResult"></div>';
+    },
+    calc: function() {
+      var p = parseFloat(document.getElementById('sipAmt').value);
+      var r = parseFloat(document.getElementById('sipRate').value) / 100 / 12;
+      var n = parseFloat(document.getElementById('sipYrs').value) * 12;
+      var fv = p * ((Math.pow(1+r,n)-1)/r) * (1+r);
+      var invested = p * n;
+      document.getElementById('sipResult').innerHTML = resultBox('Maturity Value', fmtINR(fv), barChart(invested, fv-invested));
+    }
+  },
+  lumpsum: {
+    subtitle: 'Investing', title: 'Lumpsum Calculator',
+    sliders: ['lsAmt','lsRate','lsYrs'],
+    render: function() {
+      return makeSlider('lsAmt','Investment Amount',1000,5000000,100000,1000)
+           + makeSlider('lsRate','Expected Return (p.a.)',1,30,12,0.5)
+           + makeSlider('lsYrs','Time Period',1,40,10,1)
+           + '<div id="lsResult"></div>';
+    },
+    calc: function() {
+      var p = parseFloat(document.getElementById('lsAmt').value);
+      var r = parseFloat(document.getElementById('lsRate').value) / 100;
+      var n = parseFloat(document.getElementById('lsYrs').value);
+      var fv = p * Math.pow(1+r,n);
+      document.getElementById('lsResult').innerHTML = resultBox('Maturity Value', fmtINR(fv), barChart(p, fv-p));
+    }
+  },
+  emi: {
+    subtitle: 'Loans', title: 'EMI Calculator',
+    sliders: ['emiPrincipal','emiRate','emiYrs'],
+    render: function() {
+      return makeSlider('emiPrincipal','Loan Amount',10000,10000000,500000,10000)
+           + makeSlider('emiRate','Interest Rate (p.a.)',1,24,8.5,0.1)
+           + makeSlider('emiYrs','Loan Tenure',1,30,20,1)
+           + '<div id="emiResult"></div>';
+    },
+    calc: function() {
+      var p = parseFloat(document.getElementById('emiPrincipal').value);
+      var r = parseFloat(document.getElementById('emiRate').value) / 100 / 12;
+      var n = parseFloat(document.getElementById('emiYrs').value) * 12;
+      var emi = p * r * Math.pow(1+r,n) / (Math.pow(1+r,n)-1);
+      var total = emi * n; var interest = total - p;
+      var extra = '<div class="divider"></div><div class="result-breakdown">'
+        + '<div></div>'
+        + '<div class="breakdown-right"><div class="breakdown-label">Total Payment</div><div class="breakdown-value">' + fmtINR(total) + '</div></div>'
+        + '</div>';
+      document.getElementById('emiResult').innerHTML = resultBox('Monthly EMI', fmtINR(emi), barChart(p, interest, 'Principal', 'Total Interest'), extra);
+    }
+  },
+  fd: {
+    subtitle: 'Investing', title: 'FD Calculator',
+    sliders: ['fdAmt','fdRate','fdYrs'],
+    render: function() {
+      return makeSlider('fdAmt','Deposit Amount',1000,5000000,100000,1000)
+           + makeSlider('fdRate','Interest Rate (p.a.)',1,15,7,0.1)
+           + makeSlider('fdYrs','Tenure',1,20,5,1)
+           + '<div id="fdResult"></div>';
+    },
+    calc: function() {
+      var p = parseFloat(document.getElementById('fdAmt').value);
+      var r = parseFloat(document.getElementById('fdRate').value) / 100;
+      var n = parseFloat(document.getElementById('fdYrs').value);
+      var fv = p * Math.pow(1 + r/4, 4*n);
+      document.getElementById('fdResult').innerHTML = resultBox('Maturity Amount', fmtINR(fv), barChart(p, fv-p));
+    }
+  },
+  retirement: {
+    subtitle: 'Goals', title: 'Retirement Planner',
+    sliders: ['retAge','retRetAge','retMonthly','retReturn'],
+    render: function() {
+      return makeSlider('retAge','Current Age',18,55,30,1)
+           + makeSlider('retRetAge','Retirement Age',50,70,60,1)
+           + makeSlider('retMonthly','Monthly Expenses',5000,200000,40000,1000)
+           + makeSlider('retReturn','Expected Return (p.a.)',4,20,12,0.5)
+           + '<div id="retResult"></div>';
+    },
+    calc: function() {
+      var age = parseFloat(document.getElementById('retAge').value);
+      var retAge = parseFloat(document.getElementById('retRetAge').value);
+      var monthly = parseFloat(document.getElementById('retMonthly').value);
+      var yrs = Math.max(retAge - age, 1);
+      var adjMonthly = monthly * Math.pow(1.06, yrs);
+      var corpus = adjMonthly * 12 * 25;
+      var extra = '<div class="divider"></div><div class="result-breakdown">'
+        + '<div><div class="breakdown-label">Years to Retire</div><div class="breakdown-value">' + yrs + ' yrs</div></div>'
+        + '<div class="breakdown-right"><div class="breakdown-label">Adj. Monthly Exp.</div><div class="breakdown-value">' + fmtINR(adjMonthly) + '</div></div>'
+        + '</div>';
+      document.getElementById('retResult').innerHTML = resultBox('Required Corpus', fmtINR(corpus), barChart(monthly*12*yrs, corpus - monthly*12*yrs), extra);
+    }
+  },
+  cagr: {
+    subtitle: 'Returns', title: 'CAGR Calculator',
+    sliders: ['cagrInitial','cagrFinal','cagrYrs'],
+    render: function() {
+      return makeSlider('cagrInitial','Initial Value',1000,1000000,10000,1000)
+           + makeSlider('cagrFinal','Final Value',2000,5000000,50000,1000)
+           + makeSlider('cagrYrs','Time Period',1,30,5,1)
+           + '<div id="cagrResult"></div>';
+    },
+    calc: function() {
+      var iv = parseFloat(document.getElementById('cagrInitial').value);
+      var fv = parseFloat(document.getElementById('cagrFinal').value);
+      var n  = parseFloat(document.getElementById('cagrYrs').value);
+      var cagr = (Math.pow(fv/iv, 1/n) - 1) * 100;
+      var gain = fv - iv;
+      var extra = '<div class="divider"></div><div class="result-breakdown">'
+        + '<div><div class="breakdown-label">Absolute Gain</div><div class="breakdown-value">' + fmtINR(gain) + '</div></div>'
+        + '<div class="breakdown-right"><div class="breakdown-label">Total Return</div><div class="breakdown-value">' + ((gain/iv)*100).toFixed(1) + '%</div></div>'
+        + '</div>';
+      document.getElementById('cagrResult').innerHTML = resultBox('CAGR', cagr.toFixed(2) + '%', barChart(iv, gain), extra);
+    }
+  }
+};
+
+// ── DRAG TO CLOSE PANEL ──────────────────────────────
+(function() {
+  var panel = document.getElementById('calcPanel');
+  var startY = 0, currentY = 0, dragging = false;
+
+  panel.addEventListener('touchstart', function(e) {
+    // Only start drag from the handle area (top 50px)
+    if (e.target.closest('input')) return;
+    startY = e.touches[0].clientY;
+    currentY = 0;
+    dragging = true;
+    panel.style.transition = 'none';
+  }, { passive: true });
+
+  panel.addEventListener('touchmove', function(e) {
+    if (!dragging) return;
+    currentY = e.touches[0].clientY - startY;
+    if (currentY < 0) currentY = 0;
+    panel.style.transform = 'translateX(-50%) translateY(' + currentY + 'px)';
+  }, { passive: true });
+
+  panel.addEventListener('touchend', function() {
+    if (!dragging) return;
+    dragging = false;
+    panel.style.transition = '';
+    if (currentY > 120) {
+      closeCalc();
+      panel.style.transform = '';
+    } else {
+      panel.style.transform = '';
+    }
+  });
+})();
+
+</script>
+</body>
+</html>
